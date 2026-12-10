@@ -2,7 +2,7 @@ import os
 
 # Prime counting pi(n) for n <= 1e9.
 # Small n: direct odd sieve. Large n: Lehmer identity with a shifted
-# truncation A = pi(n^(1/4)) + 10, phi(x, s) evaluated by recursion with
+# truncation A = pi(n^(1/4)) + 9, phi(x, s) evaluated by recursion with
 # hard leaves (when p_{s+1}^3 > x, phi closes via pi(x) plus a semiprime
 # sum), all pi queries batched: small arguments through a runtime-built
 # pi table, large arguments through one sorted adler32 sweep of a
@@ -47,11 +47,13 @@ def odd_sieve(limit, mark_primes=None):
 
 
 def direct(n):
-    from zlib import adler32
-
     if n < 2:
         return 0
     s = odd_sieve(n)
+    if n < 500000:
+        # counting in C beats importing zlib for a sieve this size
+        return 1 + s.count(1)
+    from zlib import adler32
     total = 1  # prime 2; sieve holds odd primes
     mv = memoryview(s)
     # adler32 low half is 1 + sum of bytes (mod 65521); chunks of
@@ -82,7 +84,7 @@ def lehmer(n):
         a0 += 1
     while a0 > 0 and tiny[a0 - 1] ** 4 > n:
         a0 -= 1
-    A = a0 + 10
+    A = a0 + 9
     Y = n // tiny[A]  # largest pi argument needed from the big sieve
     sieve = odd_sieve(Y, tiny)
     primes = [2] + list(compress(range(3, root + 1, 2), sieve[1:(root + 1) // 2]))
@@ -99,10 +101,11 @@ def lehmer(n):
     buf[2] = 1
     table = list(accumulate(buf))
 
-    # mod-30030 wheel prefix for phi(x, 6), generated at runtime
-    pat = bytearray(b"\x01" * 30030)
-    for p in (2, 3, 5, 7, 11, 13):
-        pat[0::p] = bytes((30030 - 1) // p + 1)
+    # mod-2310 wheel prefix for phi(x, 5), generated at runtime; the
+    # mod-30030 table costs more to build than the extra phi level saves
+    pat = bytearray(b"\x01" * 2310)
+    for p in (2, 3, 5, 7, 11):
+        pat[0::p] = bytes((2310 - 1) // p + 1)
     pat[0] = 0
     wpre = list(accumulate(pat))
 
@@ -115,14 +118,16 @@ def lehmer(n):
     s2_neg = []
     idx_sum = 0
     const = 0
-    cubes = [p * p * p for p in primes]
+    cubes = [p * p * p for p in primes[:A + 1]]
     stack = [(n, A, 1)]
+    pop = stack.pop
+    push = stack.append
     while stack:
-        x, s, sign = stack.pop()
+        x, s, sign = pop()
         if x < 2:
             continue
-        if s <= 6:
-            const += sign * ((x // 30030) * 5760 + wpre[x % 30030])
+        if s <= 5:
+            const += sign * ((x // 2310) * 480 + wpre[x % 2310])
             continue
         if x < primes[s]:
             const += sign
@@ -141,8 +146,8 @@ def lehmer(n):
                     s2_neg.extend(map(x.__floordiv__, primes[s:m]))
                     idx_sum -= (s + m - 1) * (m - s) // 2
             continue
-        stack.append((x, s - 1, sign))
-        stack.append((x // primes[s - 1], s - 1, -sign))
+        push((x, s - 1, sign))
+        push((x // primes[s - 1], s - 1, -sign))
 
     # triple-product correction S3 (subtracted): collect pi arguments
     c = br(primes, int(n ** (1 / 3)) + 2)
@@ -155,7 +160,7 @@ def lehmer(n):
         pi_ = primes[i]
         m = br(primes, isqrt(n // pi_))
         if m > i:
-            s2_neg.extend([n // (pi_ * pj) for pj in primes[i:m]])
+            s2_neg.extend(map((n // pi_).__floordiv__, primes[i:m]))
             s3_idx += (i + m - 1) * (m - i) // 2
 
     get = table.__getitem__
@@ -169,6 +174,7 @@ def lehmer(n):
                           repeat(1))))
     queries.sort()
     mv = memoryview(sieve)
+    ad = adler32
     cum = 1  # prime 2
     prev = 0
     sweep = 0
@@ -178,10 +184,11 @@ def lehmer(n):
         if r >= prev:
             end = r + 1
             a = prev
-            while end - a > 60000:
-                cum += (adler32(mv[a:a + 60000]) & 0xFFFF) - 1
-                a += 60000
-            cum += (adler32(mv[a:end]) & 0xFFFF) - 1
+            if end - a > 60000:
+                while end - a > 60000:
+                    cum += (ad(mv[a:a + 60000]) & 0xFFFF) - 1
+                    a += 60000
+            cum += (ad(mv[a:end]) & 0xFFFF) - 1
             prev = end
         sweep += cum if key & 1 else -cum
 
