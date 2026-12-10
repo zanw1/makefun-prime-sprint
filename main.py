@@ -94,7 +94,9 @@ def pi_count(n):
 def main():
     in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    names = os.listdir(in_dir)
+    # Pick the input deterministically: directory order is unspecified and
+    # can differ between runs, so sort the *.in names and take the first.
+    names = sorted(n for n in os.listdir(in_dir) if n.endswith(".in"))
     name = names[0]
     with open(os.path.join(in_dir, name), "r") as f:
         n = int(f.read().strip())
