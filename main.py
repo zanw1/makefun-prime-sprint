@@ -68,9 +68,7 @@ def lehmer(n):
  for r in rs:
   cum+=adler32(mv[prev:r])&65535;prev=r;sw-=cum
  k=len(rs);return ct+sw+k*(k+1)//2+sp
-def main():
- d=os.getenv("MAKEFUN_INPUT_DIR","/input");name=os.listdir(d)[0]
- n=int(os.read(os.open(d+"/"+name,os.O_RDONLY),64))
- fd=os.open(os.getenv("MAKEFUN_OUTPUT_DIR","/output")+"/"+name[:-3]+".out",os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o644)
- os.write(fd,str(lehmer(n)).encode()+b"\n");os._exit(0)
-if __name__=="__main__":main()
+d=os.getenv("MAKEFUN_INPUT_DIR","/input");name=os.listdir(d)[0]
+n=int(os.read(os.open(d+"/"+name,os.O_RDONLY),64))
+fd=os.open(os.getenv("MAKEFUN_OUTPUT_DIR","/output")+"/"+name[:-3]+".out",os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o644)
+os.write(fd,str(lehmer(n)).encode()+b"\n");os._exit(0)
