@@ -1,9 +1,9 @@
 import os
-# pi(n), n<=1e9: shifted Lehmer, hard leaves, runtime-built tables only.
 def mark(s,p,lim,z):
- for t in (p,p+4 if p%6==1 else p+2):
-  v=p*t;st=(v-1)//3
-  if st<lim:s[st::2*p]=z[:(lim-1-st)//(2*p)+1]
+ pp=p+p;st=(p*p-1)//3
+ if st<lim:s[st::pp]=z[:(lim-1-st)//pp+1]
+ st=(p*(p+4 if p%6==1 else p+2)-1)//3
+ if st<lim:s[st::pp]=z[:(lim-1-st)//pp+1]
 def lehmer(n):
  if n<2:return 0
  root=n if n<300000 else int(n**.5);lim=(root+1)//2;r2=int(root**.5)
@@ -20,10 +20,10 @@ def lehmer(n):
  size=(Y+2)//3-(Y%6==4);z=memoryview(bytes(size//34+1002))
  pat=bytearray(b"\x01"*10010)
  for p in (5,7,11,13):mark(pat,p,10010,z)
- pat[1:5]=bytes(4);start=6
+ pat[1:5]=b"\0\0\0\0";start=6
  if size>300000:
   pat*=17;mark(pat,17,170170,z);pat[5]=0;start=7
- sieve=pat*((size+len(pat)-1)//len(pat));del sieve[size:];sieve[0]=0;sieve[1:6]=b"\x01"*5
+ sieve=pat*((size+len(pat)-1)//len(pat));del sieve[size:];sieve[0]=0;sieve[1:6]=b"\x01\x01\x01\x01\x01"
  for p in pr[start:]:
   if p*p>Y:break
   mark(sieve,p,size,z)
@@ -60,19 +60,14 @@ def lehmer(n):
     if split>m:split=m
     keys.extend([(q//p)<<1 for p in pr[lo:split]]);lo=split
    sp-=sum([tb[q//p] for p in pr[lo:m]])-(i+m-1)*(m-i)//2
- mv=memoryview(sieve);sw=0;keys.sort();cum=2;prev=0;cnt=sieve.count
+ mv=memoryview(sieve);sw=0;keys.sort();cum=2;prev=0
  for key in keys:
-  q=key>>1;r=(q+2)//3-(q%6==4);d=r-prev
-  if d>32:cum+=(adler32(mv[prev:r])&65535)-1
-  elif d:cum+=cnt(1,prev,r)
-  prev=r;sw+=cum if key&1 else -cum
- cum=2;prev=0
- for q in list(map(n.__floordiv__,reversed(pr[A:]))):
-  r=(q+2)//3-(q%6==4);d=r-prev
-  if d>32:cum+=(adler32(mv[prev:r])&65535)-1
-  elif d:cum+=cnt(1,prev,r)
-  prev=r;sw-=cum
- return ct+sw+sp
+  q=key>>1;r=(q+2)//3-(q%6==4)
+  cum+=(adler32(mv[prev:r])&65535)-1;prev=r;sw+=cum if key&1 else -cum
+ cum=2;prev=0;rs=[((q+2)//3-(q%6==4)) for q in map(n.__floordiv__,reversed(pr[A:]))]
+ for r in rs:
+  cum+=adler32(mv[prev:r])&65535;prev=r;sw-=cum
+ k=len(rs);return ct+sw+k*(k+1)//2+sp
 def main():
  d=os.getenv("MAKEFUN_INPUT_DIR","/input");name=os.listdir(d)[0]
  n=int(os.read(os.open(d+"/"+name,os.O_RDONLY),64))
